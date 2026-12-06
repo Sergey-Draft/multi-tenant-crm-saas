@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Loader2, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import {
@@ -40,12 +39,8 @@ export function LeadNotes({ leadId }: { leadId: string }) {
   };
 
   return (
-    <div className="flex flex-col lg:h-full lg:min-h-0">
-      <Label className="text-xs font-medium text-muted-foreground mb-3 block">
-        Заметки ({notes?.length ?? 0})
-      </Label>
-
-      <div className="shrink-0 space-y-2">
+    <div>
+      <div className="space-y-2">
         <Textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -61,8 +56,8 @@ export function LeadNotes({ leadId }: { leadId: string }) {
           aria-label="Новая заметка"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">Ctrl+Enter — отправить</span>
-          <Button type="button" size="sm" onClick={submit} disabled={!canSubmit}>
+          <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl+Enter — отправить</span>
+          <Button type="button" size="sm" className="ml-auto" onClick={submit} disabled={!canSubmit}>
             {createNote.isPending ? (
               <Loader2 className="h-4 w-4 mr-1 animate-spin" />
             ) : (
@@ -78,7 +73,7 @@ export function LeadNotes({ leadId }: { leadId: string }) {
       ) : !notes?.length ? (
         <p className="text-sm text-muted-foreground mt-3">Заметок пока нет</p>
       ) : (
-        <ul className="mt-3 space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+        <ul className="mt-3 space-y-2">
           {notes.map((note) => {
             const canDelete = isModerator || note.author?.id === user?.id;
             return (
