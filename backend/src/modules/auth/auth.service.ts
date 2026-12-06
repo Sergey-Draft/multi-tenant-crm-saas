@@ -118,7 +118,7 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshToken: string) {
+  refresh(refreshToken: string) {
     try {
       const payload = this.jwt.verify(refreshToken);
 

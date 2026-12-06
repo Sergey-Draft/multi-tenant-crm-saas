@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ColumnDef, Table as ReactTable } from "@tanstack/react-table";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTableColumnToggle } from "@/components/ui/data-table-column-toggle";
@@ -43,12 +43,15 @@ export function AuditLogsTable() {
 
   const { options: userOptions } = useUserOptions();
 
-  const userMapLabel = toLabelMap(userOptions);
+  const userMapLabel = useMemo(() => toLabelMap(userOptions), [userOptions]);
 
-  const getUserName = (userId: string | null | undefined) => {
-    if (!userId) return "—";
-    return userMapLabel[userId] ?? "—";
-  };
+  const getUserName = useCallback(
+    (userId: string | null | undefined) => {
+      if (!userId) return "—";
+      return userMapLabel[userId] ?? "—";
+    },
+    [userMapLabel]
+  );
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleString("ru-RU", {
@@ -127,7 +130,7 @@ export function AuditLogsTable() {
         ),
       },
     ],
-    [userMapLabel]
+    [getUserName]
   );
 
   const toolbar = (table: ReactTable<AuditLogItem>) => (
