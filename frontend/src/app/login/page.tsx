@@ -8,19 +8,26 @@ import { Smile, Mail, Lock } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DemoLogin } from "@/features/auth/components/demo-login";
+
+const demoLoginEnabled = process.env.NEXT_PUBLIC_DEMO_LOGIN === "true";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("draft@krot.com");
-  const [password, setPassword] = useState("123456");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const router = useRouter();
 
   const { login, isLoading, error, clearError } = useAuthStore();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      clearError(); 
-      const ok = await login({ email, password });
-      if (ok) router.replace("/dashboard");
+  const signIn = async (email: string, password: string) => {
+    clearError();
+    const ok = await login({ email, password });
+    if (ok) router.replace("/dashboard");
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    signIn(email, password);
   };
 
   return (
@@ -76,6 +83,8 @@ export default function LoginPage() {
         >
           {error ?? " "}
         </div>
+
+        {demoLoginEnabled && <DemoLogin disabled={isLoading} onLogin={signIn} />}
 
         <div className="flex justify-center items-center gap-1 mt-2">
             <div>Еще нет аккаунта?</div>

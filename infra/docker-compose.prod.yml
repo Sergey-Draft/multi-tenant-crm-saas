@@ -96,6 +96,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: /api
+        NEXT_PUBLIC_DEMO_LOGIN: ${DEMO_LOGIN:-true}
     restart: unless-stopped
     depends_on:
       - backend
