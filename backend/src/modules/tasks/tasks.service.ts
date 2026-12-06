@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { ChangeTaskStatusDto } from './dto/change-status.dto';
-import { UserRole, TaskStatus, Prisma, $Enums } from '@prisma/client';
+import { UserRole, Prisma, $Enums } from '@prisma/client';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
 interface AssignedUser {
@@ -170,7 +170,7 @@ export class TasksService {
     return this.prisma.task.update({
       where: { id },
       data: {
-        status: dto.status as TaskStatus,
+        status: dto.status,
       },
     });
   }
