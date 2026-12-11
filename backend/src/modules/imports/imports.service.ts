@@ -15,10 +15,10 @@ export const queue = new Queue('leads', {
 export class ImportsService {
   async createJob(body: CreateImportDto, companyId: string, userId: string) {
     const job = await queue.add(
-      'import-leads-demo',
+      'import-leads-csv',
       {
-        leadIds: body.leadIds,
         name: body.name,
+        csv: body.csv,
         companyId,
         createdById: userId,
       },
@@ -28,13 +28,15 @@ export class ImportsService {
           type: 'exponential',
           delay: 1000,
         },
+        // Jobs keep the whole CSV in Redis, so old ones are cleaned up.
+        removeOnComplete: { age: 7 * 24 * 3600, count: 200 },
+        removeOnFail: { age: 14 * 24 * 3600 },
       },
     );
 
     return {
       id: job.id,
-      name: job.name,
-      data: job.data,
+      name: job.data.name,
     };
   }
 
@@ -56,7 +58,7 @@ export class ImportsService {
 
     return {
       id: job.id,
-      name: job.name,
+      name: job.data?.name ?? job.name,
       state,
       attemptsMade: job.attemptsMade,
       failedReason: job.failedReason || null,
@@ -124,7 +126,7 @@ export class ImportsService {
     return Promise.all(
       ownJobs.map(async (job) => ({
         id: job.id,
-        name: job.name,
+        name: job.data?.name ?? job.name,
         state: await job.getState(),
         attemptsMade: job.attemptsMade,
         createdAt: job.timestamp,

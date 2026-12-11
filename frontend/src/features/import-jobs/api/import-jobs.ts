@@ -8,6 +8,11 @@ export interface ImportProgress {
   errors: number;
 }
 
+export interface ImportRowError {
+  row: number;
+  reason: string;
+}
+
 export interface ImportJobRow {
   id: string;
   name: string;
@@ -18,6 +23,7 @@ export interface ImportJobRow {
   finishedOn: number | null;
   progress: ImportProgress;
   failedReason: string | null;
+  returnvalue?: (ImportProgress & { errorRows?: ImportRowError[] }) | null;
 }
 
 export interface SystemStatus {
@@ -59,10 +65,8 @@ export const getImportJobById = async (id: string): Promise<ImportJobRow> => {
   return response.data.job;
 };
 
-export const startDemoImportJob = async (): Promise<{ job: { id: string } }> => {
-  const response = await api.post("/imports/jobs", {
-    name: "import-leads-demo",
-    leadIds: [123],
-  });
+export const startCsvImportJob = async (file: File): Promise<{ job: { id: string } }> => {
+  const csv = await file.text();
+  const response = await api.post("/imports/jobs", { name: file.name, csv });
   return response.data;
 };

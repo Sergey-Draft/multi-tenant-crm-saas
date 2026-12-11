@@ -1,8 +1,13 @@
 import { Worker } from 'bullmq';
 import IORedis from 'ioredis';
 import { redisConnectionOptions } from '../redis/redis.config';
+import { PrismaService } from '../prisma/prisma.service';
+import { importLeads } from '../modules/imports/import-leads';
+
+type ImportJobData = { name: string; csv: string; companyId: string };
 
 const connection = new IORedis(redisConnectionOptions);
+const prisma = new PrismaService();
 
 const heartbeatInterval = setInterval(() => {
   void connection.set('imports:worker:heartbeat', Date.now().toString(), 'EX', 20);
@@ -10,66 +15,36 @@ const heartbeatInterval = setInterval(() => {
 
 void connection.set('imports:worker:heartbeat', Date.now().toString(), 'EX', 20);
 
-  const worker = new Worker(
-    'leads',
-    async (job) => {
-      const total = 100;
+const worker = new Worker<ImportJobData>(
+  'leads',
+  async (job) => {
+    if (job.name !== 'import-leads-csv') {
+      throw new Error(`Unknown job type: ${job.name}`);
+    }
 
-      let processed = 0;
-      let created = 0;
-      let duplicates = 0;
-      let errors = 0;
+    return importLeads(
+      prisma,
+      { jobId: job.id as string, companyId: job.data.companyId, csv: job.data.csv },
+      (progress) => job.updateProgress(progress),
+    );
+  },
+  // One job at a time: imports are heavy on the database, and order is easier to follow.
+  { connection: redisConnectionOptions, concurrency: 1 },
+);
 
+worker.on('completed', (job) => {
+  console.log(`Job ${job.id} completed`, job.returnvalue);
+});
 
-      for (let i = 0; i<total; i++) {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 100);
-         })
-
-         processed++
-        
-         if (processed % 15 === 0) {
-          duplicates++;
-        } else if (processed % 22 === 0) {
-          errors++;
-        } else {
-          created++;
-        }
-
-        if (processed % 20 === 0) {
-          console.log(`job ${job.id} progress`, processed);
-        }
-
-         await job.updateProgress({
-          percent: Math.round((processed / total) * 100),
-  
-          processed,
-          created,
-          duplicates,
-          errors,
-        });
-      }
-  
-      return {
-        processed,
-        created,
-        duplicates,
-        errors,
-      }
-    },
-    { connection: redisConnectionOptions },
-  );
-  
-  worker.on('completed', (job) => {
-    console.log(`Job ${job.id} completed`);
-  });
-  
-  worker.on('failed', (job, err) => {
-    console.error(`Job failed`, err);
-  });
+worker.on('failed', (job, err) => {
+  console.error(`Job ${job?.id} failed (attempt ${job?.attemptsMade}):`, err.message);
+});
 
 const shutdown = async () => {
   clearInterval(heartbeatInterval);
+  // close() lets the current job finish before the process exits.
+  await worker.close();
+  await prisma.$disconnect();
   await connection.quit();
   process.exit(0);
 };
