@@ -25,7 +25,8 @@ function subscribeTokenRefresh(cb: any) {
 }
 
 function onRefreshed(token: string) {
-  refreshSubscribers.map((cb) => cb(token));
+  refreshSubscribers.forEach((cb) => cb(token));
+  refreshSubscribers.length = 0;
 }
 // Refresh queue interceptor end
 
@@ -58,6 +59,8 @@ api.interceptors.response.use(
         const newToken = res.data.accessToken;
 
         localStorage.setItem("accessToken", newToken);
+        // Refresh tokens rotate: the old one no longer works, keep the new one.
+        localStorage.setItem("refreshToken", res.data.refreshToken);
         document.cookie = `accessToken=${newToken}; path=/`
 
         onRefreshed(newToken);
@@ -68,6 +71,7 @@ api.interceptors.response.use(
 
         return api(originalRequest);
       } catch {
+        isRefreshing = false;
         localStorage.clear();
         window.location.href = "/login";
       }
