@@ -1,20 +1,37 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TitleSEO } from "@/components/titleSEO/title-SEO";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { getApiErrorMessage } from "@/lib/api-client";
 import type { ImportJobRow } from "@/features/import-jobs/api/import-jobs";
 import { ImportJobsTable } from "@/features/import-jobs/components/import-jobs-table";
 import {
   useImportJobById,
   useImportJobs,
   useQueueMetrics,
-  useStartDemoImport,
+  useStartCsvImport,
   useSystemStatus,
 } from "@/features/import-jobs/hooks/use-import-jobs-dashboard";
+
+const SAMPLE_CSV = [
+  "title,description,dateDue,status,clientName,clientEmail,clientPhone",
+  "Сайт для автосервиса,Нужен лендинг,2026-12-31,NEW,ООО Мотор,info@motor.by,+375291112233",
+  "Ремонт квартиры,\"Кухня, ванная\",15.01.2027,IN_PROGRESS,Иван Петров,,+375297778899",
+].join("\n");
+
+function downloadSampleCsv() {
+  const blob = new Blob(["\uFEFF" + SAMPLE_CSV], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "leads-sample.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
 
 function formatTime(value: number | null) {
   if (!value) return "—";
@@ -46,7 +63,8 @@ export default function BackendJobsPage() {
   const { data: metrics } = useQueueMetrics();
   const { data: jobs } = useImportJobs();
   const { data: selectedJobFromApi } = useImportJobById(selectedJobId);
-  const startDemoImport = useStartDemoImport();
+  const startCsvImport = useStartCsvImport();
+  const fileInput = useRef<HTMLInputElement>(null);
   const sortedJobs = useMemo(
     () => [...(jobs ?? [])].sort((a, b) => b.createdAt - a.createdAt),
     [jobs],
@@ -76,12 +94,22 @@ export default function BackendJobsPage() {
   const latestJob = sortedJobs[0] ?? null;
   const displayJob = selectedJob ?? liveJob ?? latestJob ?? lastLiveJob;
 
-  const handleStartDemo = async () => {
-    const response = await startDemoImport.mutateAsync();
-    setSelectedJobId(response.job.id);
-    void queryClient.invalidateQueries({ queryKey: ["imports-jobs"] });
-    void queryClient.invalidateQueries({ queryKey: ["imports-queue-metrics"] });
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const response = await startCsvImport.mutateAsync(file);
+      setSelectedJobId(response.job.id);
+      void queryClient.invalidateQueries({ queryKey: ["imports-jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["imports-queue-metrics"] });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Не удалось загрузить файл"));
+    }
   };
+
+  const errorRows = displayJob?.returnvalue?.errorRows ?? [];
 
   return (
     <div className="mx-auto space-y-6">
@@ -96,22 +124,26 @@ export default function BackendJobsPage() {
           <div>
             <p className="text-base font-semibold">Импорт лидов </p>
             <p className="text-sm text-muted-foreground">
-              Тест фоновой обработки через BullMQ/Redis
+              CSV обрабатывается в фоне через BullMQ/Redis. Обязательные колонки: title, clientName
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              // variant="outline"
-              // disabled
-            >
-              Импорт CSV 
+            <Button variant="outline" onClick={downloadSampleCsv}>
+              Пример CSV
             </Button>
             <Button
-              onClick={handleStartDemo}
-              disabled={startDemoImport.isPending || isAnyInProgress}
+              onClick={() => fileInput.current?.click()}
+              disabled={startCsvImport.isPending || isAnyInProgress}
             >
-              {startDemoImport.isPending ? "Запуск..." : "Запустить демо-импорт"}
+              {startCsvImport.isPending ? "Загрузка..." : "Импорт CSV"}
             </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={handleFile}
+            />
           </div>
         </div>
         <div className="rounded-lg border p-3 space-y-2">
@@ -136,6 +168,18 @@ export default function BackendJobsPage() {
             <span>Дубликаты: {displayJob?.progress?.duplicates ?? 0}</span>
             <span>Ошибки: {displayJob?.progress?.errors ?? 0}</span>
           </div>
+          {displayJob?.failedReason && (
+            <p className="text-sm text-red-500">{displayJob.failedReason}</p>
+          )}
+          {errorRows.length > 0 && (
+            <ul className="text-sm text-muted-foreground space-y-0.5 max-h-40 overflow-y-auto">
+              {errorRows.map((error) => (
+                <li key={error.row}>
+                  Строка {error.row}: {error.reason}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

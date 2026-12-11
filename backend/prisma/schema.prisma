@@ -77,6 +77,10 @@ model Lead {
   aiAnalyses  LeadAiAnalysis[]
   notes       LeadNote[]
 
+  // Set for leads created by a CSV import: "<jobId>:<row>". Makes a re-run of the job safe.
+  importKey String?
+
+  @@unique([companyId, importKey])
   @@index([companyId])
   @@index([clientId])
 }

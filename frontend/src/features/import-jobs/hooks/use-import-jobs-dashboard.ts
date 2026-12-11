@@ -4,7 +4,7 @@ import {
   getImportJobs,
   getQueueMetrics,
   getSystemStatus,
-  startDemoImportJob,
+  startCsvImportJob,
 } from "../api/import-jobs";
 
 export function useSystemStatus() {
@@ -40,8 +40,8 @@ export function useImportJobById(jobId?: string | null) {
   });
 }
 
-export function useStartDemoImport() {
+export function useStartCsvImport() {
   return useMutation({
-    mutationFn: startDemoImportJob,
+    mutationFn: startCsvImportJob,
   });
 }
