@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { getApiErrorMessage } from "@/lib/api-client";
+import { env } from "../../../../env";
 import { login } from "../api/login";
 import registerApi, { registerDto } from "../api/register";
 import { toast } from "sonner";
@@ -50,6 +51,16 @@ export const useAuthStore = create<AuthState>()(
       set({ user, accessToken, refreshToken, isAuthenticated: true }),
 
     logout: () => {
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (refreshToken) {
+        // keepalive: the request survives the page change below.
+        fetch(`${env.NEXT_PUBLIC_API_URL}/auth/logout`, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        }).catch(() => {});
+      }
       queryClient.clear();
       set({
         user: null,

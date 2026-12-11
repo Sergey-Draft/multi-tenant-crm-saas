@@ -41,11 +41,19 @@ export class AuthController {
 
   @ApiOperation({ summary: 'Обновить access-токен по refresh-токену' })
   @ApiBody({ schema: { properties: { refreshToken: { type: 'string' } } } })
-  @ApiResponse({ status: 200, description: 'Новый accessToken' })
+  @ApiResponse({ status: 200, description: 'Новые accessToken и refreshToken, старый refresh больше не действует' })
   @ApiResponse({ status: 401, description: 'Refresh-токен недействителен' })
   @Post('refresh')
   refresh(@Body() body: { refreshToken: string }) {
     return this.authService.refresh(body.refreshToken);
+  }
+
+  @ApiOperation({ summary: 'Выход: отозвать refresh-токен' })
+  @ApiBody({ schema: { properties: { refreshToken: { type: 'string' } } } })
+  @ApiResponse({ status: 201, description: 'Токен отозван' })
+  @Post('logout')
+  logout(@Body() body: { refreshToken: string }) {
+    return this.authService.logout(body.refreshToken);
   }
 
   @ApiOperation({ summary: 'Текущий пользователь (из JWT)' })

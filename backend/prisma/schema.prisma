@@ -36,6 +36,7 @@ model User {
   Lead             Lead[]
   leadAiAnalyses   LeadAiAnalysis[]
   leadNotes        LeadNote[]
+  refreshTokens    RefreshToken[]
 
   @@index([companyId])
 }
@@ -98,6 +99,18 @@ model LeadAiAnalysis {
 
   @@index([leadId])
   @@index([companyId])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model LeadNote {
