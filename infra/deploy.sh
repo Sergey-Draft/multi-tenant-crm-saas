@@ -15,6 +15,8 @@ REPO=/opt/crm
 SITE=https://draftcrm.dev
 COMPOSE="docker compose -f docker-compose.prod.yml"
 SERVICES="backend worker frontend"
+# worker использует образ backend, собираем его один раз.
+BUILD="backend frontend"
 
 # Два деплоя одновременно не запускаем.
 exec 9>/tmp/crm-deploy.lock
@@ -31,7 +33,7 @@ cd infra
 
 # Сборка идёт, пока работают старые контейнеры. Если она упала,
 # сайт не тронут: просто возвращаем код и выходим.
-if ! $COMPOSE build $SERVICES; then
+if ! $COMPOSE build $BUILD; then
   echo "build failed, site untouched"
   git -C "$REPO" checkout --quiet --force "$PREV"
   exit 1
